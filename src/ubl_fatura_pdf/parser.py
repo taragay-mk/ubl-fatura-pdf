@@ -134,7 +134,7 @@ def veri_cek_unvan(element: etree._Element | None, ns: dict[str, str]) -> str:
 def find_valid_xslt(root: etree._Element, ns: dict[str, str]) -> bytes | None:
     """Belgeye gömülü XSLT şablonunu bulur ve decode edilmiş bytes olarak döndürür."""
     xslt_nodes = root.xpath(
-        '//cac:AdditionalDocumentReference'
+        "//cac:AdditionalDocumentReference"
         '[cbc:DocumentTypeCode="XSLT" or cbc:DocumentTypeCode="xslt"]',
         namespaces=ns,
     )
@@ -221,9 +221,7 @@ def parse_invoice_xml(
         root.xpath("./cac:LegalMonetaryTotal/cbc:PayableAmount/text()", namespaces=ns)
     )
 
-    type_code = str(
-        (root.xpath("/*/cbc:InvoiceTypeCode/text()", namespaces=ns) or [""])[0]
-    ).upper()
+    type_code = str((root.xpath("/*/cbc:InvoiceTypeCode/text()", namespaces=ns) or [""])[0]).upper()
     is_app_response = root.tag.split("}")[-1] == "ApplicationResponse"
     profile_id_ham = str(
         (root.xpath("/*/cbc:ProfileID/text()", namespaces=ns) or ["NORMAL"])[0]
@@ -247,9 +245,7 @@ def parse_invoice_xml(
         if res_code and any(x in str(res_code[0]).upper() for x in ("RED", "REJECT")):
             prefix, final_durum = "RED_", "RED"
 
-    tevkifat_val = (
-        round(vergiler_dahil_val - odenecek_val, 2) if final_durum == "TEVKIFAT" else 0.0
-    )
+    tevkifat_val = round(vergiler_dahil_val - odenecek_val, 2) if final_durum == "TEVKIFAT" else 0.0
 
     invoice = ParsedInvoice(
         tarih=tarih_ham,
