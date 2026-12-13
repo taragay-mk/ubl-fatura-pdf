@@ -9,7 +9,7 @@ from pathlib import Path
 from saxonche import PySaxonProcessor
 
 from tests.test_parser import make_invoice_xml
-from ubl_fatura_pdf.worker import discover_sources, faturayi_isle_tekil
+from ubl_fatura_pdf.worker import _launch_chromium, discover_sources, faturayi_isle_tekil
 
 
 class _FakePage:
@@ -67,3 +67,22 @@ def test_faturayi_isle_tekil_creates_tree_and_pdf(tmp_path: Path) -> None:
     expected_dir = tmp_path / "EFATURA" / "GELEN" / "2026" / "11"
     assert len(list(expected_dir.glob("*.xml"))) == 1
     assert len(list(expected_dir.glob("*.pdf"))) == 1
+
+
+def test_launch_chromium_falls_back_to_system_browser(monkeypatch) -> None:
+    calls: list[dict[str, object]] = []
+
+    class _FakeChromium:
+        def launch(self, **kwargs):
+            calls.append(kwargs)
+            if "executable_path" not in kwargs:
+                raise RuntimeError("Executable doesn't exist")
+            return "SYSTEM_BROWSER"
+
+    class _FakePlaywright:
+        chromium = _FakeChromium()
+
+    monkeypatch.setattr("ubl_fatura_pdf.worker._find_system_chromium", lambda: "/usr/bin/chromium")
+    res = _launch_chromium(_FakePlaywright())
+    assert res == "SYSTEM_BROWSER"
+    assert calls == [{"headless": True}, {"executable_path": "/usr/bin/chromium", "headless": True}]

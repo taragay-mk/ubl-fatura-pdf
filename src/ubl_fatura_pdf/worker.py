@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import io
+import os
+import shutil
 import time
 import zipfile
 from dataclasses import dataclass
@@ -161,6 +163,30 @@ def faturayi_isle_tekil(
     return row, pdf_hata
 
 
+def _find_system_chromium() -> str | None:
+    for candidate in ("chromium", "chromium-browser", "google-chrome", "chrome"):
+        found = shutil.which(candidate)
+        if found:
+            return found
+    return None
+
+
+def _launch_chromium(playwright: Any) -> Any:
+    """Env veya Playwright Chromium'u başlatır; yoksa sistem Chromium'a düşer."""
+    for env_key in ("UBL_FATURA_CHROMIUM", "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"):
+        env_val = os.environ.get(env_key, "").strip()
+        if env_val and Path(env_val).is_file():
+            return playwright.chromium.launch(executable_path=env_val, headless=True)
+
+    try:
+        return playwright.chromium.launch(headless=True)
+    except Exception:
+        sys_browser = _find_system_chromium()
+        if sys_browser:
+            return playwright.chromium.launch(executable_path=sys_browser, headless=True)
+        raise
+
+
 def fatura_worker(
     batch_list: list[SourceItem],
     output_dir: Path,
@@ -176,7 +202,7 @@ def fatura_worker(
 
     with sync_playwright() as p, PySaxonProcessor(license=False) as saxon_proc:
         xslt_proc = saxon_proc.new_xslt30_processor()
-        browser = p.chromium.launch(headless=True)
+        browser = _launch_chromium(p)
         context = browser.new_context()
         page = context.new_page()
 
