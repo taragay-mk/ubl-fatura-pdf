@@ -9,11 +9,18 @@ import os
 import time
 from pathlib import Path
 
+from rich.console import Console
 from tqdm import tqdm
 
 from ubl_fatura_pdf import __version__
 from ubl_fatura_pdf.config import load_portfoy
-from ubl_fatura_pdf.report import print_summary_panel, write_error_csv, write_summary_csv
+from ubl_fatura_pdf.date_audit import DateAuditRow, print_date_audit_tables
+from ubl_fatura_pdf.report import (
+    print_summary_panel,
+    write_error_csv,
+    write_summary_csv,
+    write_summary_xlsx,
+)
 from ubl_fatura_pdf.worker import discover_sources, fatura_worker
 
 
@@ -58,6 +65,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--no-pause",
         action="store_true",
         help="İşlem sonunda 'Enter' beklemesini kapatır.",
+    )
+    parser.add_argument(
+        "--utc",
+        action="store_true",
+        help="SigningTime kontrolünü Europe/Istanbul (UTC+3) yerine UTC olarak gösterir.",
     )
     return parser
 
@@ -122,20 +134,26 @@ def main(argv: list[str] | None = None) -> int:
     start_time_global = time.time()
     raw_results: list[tuple[list[str], float]] = []
     tum_hatalar: list[tuple[str, str, str]] = []
+    date_audit_rows: list[DateAuditRow] = []
 
     if num_workers == 1:
-        res_list, err_list = fatura_worker(chunks[0], output_dir, aktif_vkn)
+        res_list, err_list, date_list = fatura_worker(
+            chunks[0], output_dir, aktif_vkn, use_utc=args.utc
+        )
         raw_results.extend(res_list)
         tum_hatalar.extend(err_list)
+        date_audit_rows.extend(date_list)
     else:
         with multiprocessing.Pool(processes=num_workers) as pool:
             async_results = [
-                pool.apply_async(fatura_worker, (chunk, output_dir, aktif_vkn)) for chunk in chunks
+                pool.apply_async(fatura_worker, (chunk, output_dir, aktif_vkn, args.utc))
+                for chunk in chunks
             ]
             for res in tqdm(async_results, desc="İşleniyor"):
-                res_list, err_list = res.get()
+                res_list, err_list, date_list = res.get()
                 raw_results.extend(res_list)
                 tum_hatalar.extend(err_list)
+                date_audit_rows.extend(date_list)
 
     hata_path: Path | None = None
     if tum_hatalar:
@@ -148,7 +166,16 @@ def main(argv: list[str] | None = None) -> int:
         durations = [item[1] for item in raw_results]
 
         rapor_path = output_dir / f"Fatura_Ozet_Raporu_{run_id}.csv"
+        xlsx_path = output_dir / f"Fatura_Ozet_Raporu_{run_id}.xlsx"
+        date_audit_rows.sort(
+            key=lambda r: (
+                0 if r.yon == "Giden" else 1,
+                -(r.fark_gun if r.fark_gun is not None else -9999),
+                r.fatura_no,
+            )
+        )
         write_summary_csv(rapor_path, rows)
+        write_summary_xlsx(xlsx_path, rows, date_audit_rows)
         print_summary_panel(
             rows=rows,
             durations=durations,
@@ -158,6 +185,8 @@ def main(argv: list[str] | None = None) -> int:
             rapor_path=rapor_path,
             hata_path=hata_path,
         )
+        print(f"Excel Raporu             : {xlsx_path.name}")
+        print_date_audit_tables(Console(), date_audit_rows, use_utc=args.utc)
     elif hata_path is not None:
         print(
             f"\nUYARI: {len(sources)} XML bulundu ama hiçbiri işlenemedi! "

@@ -33,6 +33,9 @@ class ParsedInvoice:
     durum: str
     belge_tipi: str
     prefix: str
+    issue_time: str = ""
+    signing_time: str = ""
+    root_tag: str = "Invoice"
 
     @property
     def yil(self) -> str:
@@ -158,6 +161,19 @@ def find_valid_xslt(root: etree._Element, ns: dict[str, str]) -> bytes | None:
     return None
 
 
+def _extract_signing_time(root: etree._Element) -> str:
+    res = root.xpath(
+        ".//*[local-name()='SignedSignatureProperties']//*[local-name()='SigningTime']/text()"
+    )
+    if not res:
+        res = root.xpath(".//*[local-name()='SigningTime']/text()")
+    for val in res:
+        txt = str(val).strip()
+        if txt:
+            return txt
+    return ""
+
+
 def parse_invoice_xml(
     xml_bytes: bytes, aktif_vkn: str
 ) -> tuple[etree._Element, dict[str, str], ParsedInvoice]:
@@ -171,6 +187,9 @@ def parse_invoice_xml(
     tarih_ham = str(
         (root.xpath("/*/cbc:IssueDate/text()", namespaces=ns) or ["0000-00-00"])[0]
     ).strip()
+    issue_time_ham = str((root.xpath("/*/cbc:IssueTime/text()", namespaces=ns) or [""])[0]).strip()
+    signing_time_ham = _extract_signing_time(root)
+    root_tag = root.tag.split("}")[-1] if "}" in root.tag else root.tag
 
     cust_node = root.xpath("//cac:AccountingCustomerParty/cac:Party", namespaces=ns)
     supp_node = root.xpath("//cac:AccountingSupplierParty/cac:Party", namespaces=ns)
@@ -264,5 +283,8 @@ def parse_invoice_xml(
         durum=final_durum,
         belge_tipi=belge_tipi,
         prefix=prefix,
+        issue_time=issue_time_ham,
+        signing_time=signing_time_ham,
+        root_tag=root_tag,
     )
     return root, ns, invoice

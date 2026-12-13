@@ -13,7 +13,9 @@ authors = [{ name = "Ahmetcan Tekince" }]
 keywords = ["ubl-tr", "e-fatura", "e-arsiv", "xslt", "pdf", "turkey", "accounting"]
 dependencies = [
     "lxml>=5.0.0",
+    "openpyxl>=3.1.2",
     "playwright>=1.45.0",
+    "rich>=13.7.0",
     "saxonche>=12.4.0",
     "tqdm>=4.66.0",
 ]

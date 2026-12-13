@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import statistics
 from pathlib import Path
+
+import openpyxl
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+
+from ubl_fatura_pdf.date_audit import DateAuditRow, write_date_audit_sheet
 
 CSV_HEADERS = [
     "Tarih",
@@ -38,6 +45,60 @@ def write_summary_csv(path: Path, rows: list[list[str]]) -> None:
             c_row = row.copy()
             c_row[1], c_row[3] = f"'{c_row[1]}", f"'{c_row[3]}"
             writer.writerow(c_row)
+
+
+def write_summary_xlsx(
+    path: Path,
+    rows: list[list[str]],
+    date_audit_rows: list[DateAuditRow],
+) -> None:
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Fatura Özeti"
+    ws.append(CSV_HEADERS)
+
+    hdr_fill = PatternFill("solid", fgColor="1F4E78")
+    hdr_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    reg_font = Font(name="Calibri", size=10)
+    thin = Side(border_style="thin", color="BFBFBF")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    money_cols = {6, 7, 8, 9, 10}
+    rate_col = 12
+
+    for row in rows:
+        excel_row: list[str | float] = list(row)
+        for idx in (*money_cols, rate_col):
+            with contextlib.suppress(ValueError):
+                excel_row[idx] = float(str(excel_row[idx]).replace(",", "."))
+        ws.append(excel_row)
+
+    for r_idx, xl_row in enumerate(ws.iter_rows(), start=1):
+        for c_idx, cell in enumerate(xl_row, start=1):
+            cell.border = border
+            if r_idx == 1:
+                cell.fill = hdr_fill
+                cell.font = hdr_font
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+                continue
+            cell.font = reg_font
+            col_zero = c_idx - 1
+            if col_zero in money_cols and isinstance(cell.value, float):
+                cell.number_format = "#,##0.00"
+                cell.alignment = Alignment(horizontal="right")
+            elif col_zero == rate_col and isinstance(cell.value, float):
+                cell.number_format = "#,##0.0000"
+                cell.alignment = Alignment(horizontal="right")
+
+    for col in ws.columns:
+        col_letter = get_column_letter(col[0].column)
+        max_len = max((len(str(cell.value or "")) for cell in col), default=10)
+        ws.column_dimensions[col_letter].width = min(max(max_len + 4, 12), 48)
+
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = f"A1:P{max(1, ws.max_row)}"
+
+    write_date_audit_sheet(wb, date_audit_rows)
+    wb.save(path)
 
 
 def write_error_csv(path: Path, errors: list[tuple[str, str, str]]) -> None:
