@@ -175,6 +175,8 @@ def test_date_audit_istanbul_vs_utc_and_xlsx_export(tmp_path: Path) -> None:
     assert ws["A2"].font.bold is True
     assert ws["A2"].font.color.rgb.endswith("9C0006")
     assert ws["A2"].fill.fgColor.rgb.endswith("FFC7CE")
+    assert ws["A2"].border.bottom.style == "thick"
+    assert ws["F2"].border.bottom.color.rgb.endswith("1F4E78")
 
     assert ws["A3"].value == "Gelen"
     assert ws["E3"].value == 11
@@ -182,12 +184,19 @@ def test_date_audit_istanbul_vs_utc_and_xlsx_export(tmp_path: Path) -> None:
     assert ws["A3"].font.bold is True
     assert ws["A3"].font.color.rgb.endswith("9C6500")
     assert ws["A3"].fill.fgColor.rgb.endswith("FFEB9C")
+    assert ws["A3"].border.bottom.style == "thin"
+
+    ws_ozet = wb["Fatura Özeti"]
+    assert ws_ozet["A2"].border.bottom.style == "thick"
+    assert ws_ozet["P2"].border.bottom.color.rgb.endswith("1F4E78")
+    assert ws_ozet["A3"].border.bottom.style == "thin"
 
     buf = io.StringIO()
-    print_date_audit_tables(Console(file=buf, force_terminal=False, width=140), audit_rows)
+    print_date_audit_tables(Console(file=buf, force_terminal=False, width=95), audit_rows)
     out = buf.getvalue()
     assert "GID2026000000001" in out
     assert "GEL2026000000002" in out
+    assert "…" not in out
 
 
 def test_discover_sources_skips_macosx(tmp_path: Path) -> None:

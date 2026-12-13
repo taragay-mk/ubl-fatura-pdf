@@ -43,7 +43,9 @@ _GIDEN_LATE_FONT = Font(name="Calibri", size=10, bold=True, color="9C0006")
 _GELEN_LATE_FILL = PatternFill("solid", fgColor="FFEB9C")
 _GELEN_LATE_FONT = Font(name="Calibri", size=10, bold=True, color="9C6500")
 _THIN = Side(border_style="thin", color="BFBFBF")
+_SEP_BOTTOM = Side(border_style="thick", color="1F4E78")
 _BORDER = Border(left=_THIN, right=_THIN, top=_THIN, bottom=_THIN)
+_BORDER_TRANSITION = Border(left=_THIN, right=_THIN, top=_THIN, bottom=_SEP_BOTTOM)
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,11 +166,11 @@ def _print_direction_table(
         )
         style = "bold yellow"
 
-    tbl.add_column("Yön", style=style)
-    tbl.add_column("Fatura No", style=style)
+    tbl.add_column("Yön", style=style, no_wrap=True)
+    tbl.add_column("Fatura No", style=style, no_wrap=True)
     tbl.add_column("Fatura Üzeri Tarih", justify="center", style=style)
     tbl.add_column("Fiilen Kesildiği Tarih", justify="center", style=style)
-    tbl.add_column("Fark (Gün)", justify="right", style=style)
+    tbl.add_column("Fark (Gün)", justify="right", style=style, no_wrap=True)
     tbl.add_column("Durum / Risk Notu", style=style)
 
     for r in rows:
@@ -209,9 +211,16 @@ def write_date_audit_sheet(wb: openpyxl.Workbook, rows: list[DateAuditRow]) -> N
         )
 
     for r_idx, xl_row in enumerate(ws.iter_rows(), start=1):
-        audit_row = rows[r_idx - 2] if r_idx >= 2 else None
+        row_pos = r_idx - 2
+        audit_row = rows[row_pos] if row_pos >= 0 else None
+        is_yon_transition = (
+            audit_row is not None
+            and row_pos + 1 < len(rows)
+            and audit_row.yon != rows[row_pos + 1].yon
+        )
+        row_border = _BORDER_TRANSITION if is_yon_transition else _BORDER
         for c_idx, cell in enumerate(xl_row, start=1):
-            cell.border = _BORDER
+            cell.border = row_border
             if r_idx == 1:
                 cell.fill = _HDR_FILL
                 cell.font = _HDR_FONT

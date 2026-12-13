@@ -61,7 +61,9 @@ def write_summary_xlsx(
     hdr_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
     reg_font = Font(name="Calibri", size=10)
     thin = Side(border_style="thin", color="BFBFBF")
+    sep_bottom = Side(border_style="thick", color="1F4E78")
     border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    border_transition = Border(left=thin, right=thin, top=thin, bottom=sep_bottom)
     money_cols = {6, 7, 8, 9, 10}
     rate_col = 12
 
@@ -73,8 +75,13 @@ def write_summary_xlsx(
         ws.append(excel_row)
 
     for r_idx, xl_row in enumerate(ws.iter_rows(), start=1):
+        row_pos = r_idx - 2
+        is_yon_transition = (
+            0 <= row_pos < len(rows) - 1 and rows[row_pos][2] != rows[row_pos + 1][2]
+        )
+        row_border = border_transition if is_yon_transition else border
         for c_idx, cell in enumerate(xl_row, start=1):
-            cell.border = border
+            cell.border = row_border
             if r_idx == 1:
                 cell.fill = hdr_fill
                 cell.font = hdr_font
