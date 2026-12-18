@@ -161,6 +161,19 @@ def test_date_audit_istanbul_vs_utc_and_xlsx_export(tmp_path: Path) -> None:
     assert utc_row.fark_gun == 7
     assert utc_row.durum_notu == NOTE_ON_TIME
 
+    # Timezone-naive local integrator SigningTime stays in Europe/Istanbul instead of shifting +3h
+    naive_row = evaluate_invoice_date_audit(
+        yon="GIDEN",
+        fatura_no="GID2026000000009",
+        issue_date="2026-11-01",
+        issue_time="10:00:00",
+        signing_time="2026-11-08T23:30:00",
+        use_utc=False,
+    )
+    assert naive_row.fiili_tarih == "2026-11-08 23:30:00"
+    assert naive_row.fark_gun == 7
+    assert naive_row.durum_notu == NOTE_ON_TIME
+
     xlsx_path = tmp_path / "ozet.xlsx"
     write_summary_xlsx(xlsx_path, csv_rows, audit_rows)
     wb = openpyxl.load_workbook(xlsx_path)
