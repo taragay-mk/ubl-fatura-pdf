@@ -13,11 +13,10 @@ from typing import Any
 
 from lxml import etree
 from playwright.sync_api import sync_playwright
-from saxonche import PySaxonProcessor
 
 from ubl_fatura_pdf.date_audit import DateAuditRow, evaluate_invoice_date_audit
 from ubl_fatura_pdf.parser import find_valid_xslt, parse_invoice_xml
-from ubl_fatura_pdf.xslt_engine import kisa_hata, xslt_html_uret
+from ubl_fatura_pdf.xslt_engine import LazySaxon, kisa_hata, xslt_html_uret
 
 PAGE_RESTART_LIMIT = 40
 
@@ -200,8 +199,7 @@ def fatura_worker(
     processed_count = 0
     xslt_cache: dict[tuple[str, str], Any] = {}
 
-    with sync_playwright() as p, PySaxonProcessor(license=False) as saxon_proc:
-        xslt_proc = saxon_proc.new_xslt30_processor()
+    with sync_playwright() as p, LazySaxon() as lazy_saxon:
         browser = _launch_chromium(p)
         context = browser.new_context()
         page = context.new_page()
@@ -215,8 +213,8 @@ def fatura_worker(
                     page,
                     output_dir,
                     aktif_vkn,
-                    saxon_proc,
-                    xslt_proc,
+                    lazy_saxon,
+                    None,
                     xslt_cache,
                     use_utc=use_utc,
                 )

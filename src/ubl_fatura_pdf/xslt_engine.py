@@ -14,6 +14,35 @@ def kisa_hata(exc: Exception, limit: int = 250) -> str:
     return re.sub(r"\s+", " ", f"{type(exc).__name__}: {exc}").strip()[:limit]
 
 
+class LazySaxon:
+    """SaxonC-HE işlemcisini yalnızca gerçekten gerektiğinde (XSLT 2.0/3.0 veya fallback) başlatır."""
+
+    def __init__(self) -> None:
+        self._saxon_proc: Any = None
+        self._xslt_proc: Any = None
+
+    @property
+    def initialized(self) -> bool:
+        return self._saxon_proc is not None
+
+    def get(self) -> tuple[Any, Any]:
+        if self._saxon_proc is None:
+            from saxonche import PySaxonProcessor
+
+            self._saxon_proc = PySaxonProcessor(license=False).__enter__()
+            self._xslt_proc = self._saxon_proc.new_xslt30_processor()
+        return self._saxon_proc, self._xslt_proc
+
+    def __enter__(self) -> LazySaxon:
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        if self._saxon_proc is not None:
+            self._saxon_proc.__exit__(exc_type, exc, tb)
+            self._saxon_proc = None
+            self._xslt_proc = None
+
+
 def xslt_html_uret(
     root: etree._Element,
     xslt_bytes: bytes,
@@ -49,6 +78,8 @@ def xslt_html_uret(
                             access_control=etree.XSLTAccessControl(read_network=False),
                         )
                     else:
+                        if isinstance(saxon_proc, LazySaxon):
+                            saxon_proc, xslt_proc = saxon_proc.get()
                         onbellek = xslt_proc.compile_stylesheet(
                             stylesheet_text=xslt_bytes.decode("utf-8")
                         )
@@ -59,6 +90,8 @@ def xslt_html_uret(
 
             if motor == "lxml":
                 return str(onbellek(etree.ElementTree(root)))
+            if isinstance(saxon_proc, LazySaxon):
+                saxon_proc, xslt_proc = saxon_proc.get()
             src_node = saxon_proc.parse_xml(xml_text=etree.tostring(root, encoding="unicode"))
             return str(onbellek.transform_to_string(xdm_node=src_node))
         except Exception as exc:

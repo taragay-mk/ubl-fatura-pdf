@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 from rich.console import Console
-from tqdm import tqdm
+from rich.progress import track
 
 from ubl_fatura_pdf import __version__
 from ubl_fatura_pdf.config import load_portfoy
@@ -149,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
                 pool.apply_async(fatura_worker, (chunk, output_dir, aktif_vkn, args.utc))
                 for chunk in chunks
             ]
-            for res in tqdm(async_results, desc="İşleniyor"):
+            for res in track(async_results, description="İşleniyor"):
                 res_list, err_list, date_list = res.get()
                 raw_results.extend(res_list)
                 tum_hatalar.extend(err_list)
