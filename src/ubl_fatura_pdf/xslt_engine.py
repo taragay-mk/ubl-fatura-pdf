@@ -15,7 +15,7 @@ def kisa_hata(exc: Exception, limit: int = 250) -> str:
 
 
 class LazySaxon:
-    """SaxonC-HE işlemcisini yalnızca gerçekten gerektiğinde (XSLT 2.0/3.0 veya fallback) başlatır."""
+    """SaxonC-HE işlemcisini yalnızca gerektiğinde (XSLT 2.0/3.0 veya fallback) başlatır."""
 
     def __init__(self) -> None:
         self._saxon_proc: Any = None
